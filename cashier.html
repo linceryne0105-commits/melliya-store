@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cashier Dashboard - Melliya</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f4f4; padding: 20px; }
+        .dashboard { max-width: 1000px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); min-height: 500px; }
+        h1, h2 { color: #b8860b; border-bottom: 2px solid gold; padding-bottom: 10px; margin-top: 0; }
+        
+        .order-card { border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 5px; background: #fff; transition: 0.3s; }
+        .order-card:hover { border-color: gold; }
+        
+        .order-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #ccc; padding-bottom: 10px; margin-bottom: 10px;}
+        
+        .btn-invoice { background: #28a745; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 5px; font-weight: bold; width: 100%; }
+        .btn-view { background: #111; color: gold; border: 1px solid gold; padding: 5px 10px; cursor: pointer; border-radius: 5px; font-size: 0.8em; }
+        
+        .badge { background: gold; color: black; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+        .completed-badge { background: #28a745; color: white; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+        
+        .item-row { font-size: 0.85em; color: #555; margin-bottom: 3px; }
+        .total-text { color: #111; font-weight: bold; margin-top: 10px; display: block; }
+        
+        .empty-msg { color: #888; text-align: center; margin-top: 50px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="panel">
+        <h2>Pending <span id="pending-count" class="badge">0</span></h2>
+        <div id="pending-list"></div>
+    </div>
+
+    <div class="panel">
+        <h2>Completed <span id="completed-count" class="completed-badge">0</span></h2>
+        <div id="completed-list"></div>
+    </div>
+</div>
+
+<script>
+    function formatMoney(num) { return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+    function loadDashboard() {
+        const pending = JSON.parse(localStorage.getItem("pending_orders")) || [];
+        const completed = JSON.parse(localStorage.getItem("completed_orders")) || [];
+        
+        renderPending(pending);
+        renderCompleted(completed);
+    }
+
+    function renderPending(orders) {
+        const list = document.getElementById("pending-list");
+        document.getElementById("pending-count").innerText = orders.length;
+        list.innerHTML = "";
+
+        if (orders.length === 0) {
+            list.innerHTML = "<p class='empty-msg'>No new orders from customers.</p>";
+            return;
+        }
+
+        orders.forEach((order, index) => {
+            let itemSummary = order.items.map(i => `<div class="item-row">• ${i.name} (x${i.quantity})</div>`).join('');
+            list.innerHTML += `
+                <div class="order-card">
+                    <div class="order-header">
+                        <div><strong>${order.orderId}</strong><br><small>${order.time}</small></div>
+                    </div>
+                    ${itemSummary}
+                    <span class="total-text">Total: ${formatMoney(order.total)} Tshs</span>
+                    <button class="btn-invoice" style="margin-top:10px;" onclick="processAndComplete(${index})">Generate Invoice & Complete</button>
+                </div>`;
+        });
+    }
+
+    function renderCompleted(orders) {
+        const list = document.getElementById("completed-list");
+        document.getElementById("completed-count").innerText = orders.length;
+        list.innerHTML = "";
+
+        if (orders.length === 0) {
+            list.innerHTML = "<p class='empty-msg'>No completed orders yet.</p>";
+            return;
+        }
+
+        // Show latest completed orders at the top
+        orders.slice().reverse().forEach((order) => {
+            list.innerHTML += `
+                <div class="order-card" style="border-left: 5px solid #28a745; opacity: 0.8;">
+                    <div class="order-header">
+                        <div><strong>${order.orderId}</strong><br><small>Finished at: ${new Date().toLocaleTimeString()}</small></div>
+                        <button class="btn-view" onclick="reprintInvoice('${encodeURIComponent(JSON.stringify(order.items))}')">View Invoice</button>
+                    </div>
+                    <span class="total-text">${formatMoney(order.total)} Tshs - <span style="color:#28a745;">PAID</span></span>
+                </div>`;
+        });
+    }
+
+    function processAndComplete(index) {
+        let pending = JSON.parse(localStorage.getItem("pending_orders")) || [];
+        let completed = JSON.parse(localStorage.getItem("completed_orders")) || [];
+        
+        const orderToComplete = pending[index];
+
+        // 1. Move data to completed array
+        completed.push(orderToComplete);
+        localStorage.setItem("completed_orders", JSON.stringify(completed));
+
+        // 2. Remove from pending array
+        pending.splice(index, 1);
+        localStorage.setItem("pending_orders", JSON.stringify(pending));
+
+        // 3. Set data for the invoice page and open it
+        localStorage.setItem("current_invoice", JSON.stringify(orderToComplete.items));
+        window.open('invoice.html', '_blank');
+
+        // 4. Refresh Dashboard
+        loadDashboard();
+    }
+
+    function reprintInvoice(itemData) {
+        localStorage.setItem("current_invoice", decodeURIComponent(itemData));
+        window.open('invoice.html', '_blank');
+    }
+
+    // Refresh when a customer submits in another tab
+    window.addEventListener('storage', loadDashboard);
+    
+    // Initial Load
+    loadDashboard();
+</script>
+</body>
+</html>

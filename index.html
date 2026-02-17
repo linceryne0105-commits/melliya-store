@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Golden Bulk Empire</title>
+<style>
+    body { margin: 0; font-family: 'Segoe UI', sans-serif; background: black; color: gold; }
+    header { text-align: center; padding: 20px; background: linear-gradient(90deg, black, #111, black); box-shadow: 0 0 20px gold; }
+    nav { text-align: center; padding: 15px; background: #111; }
+    nav button { background: black; color: gold; border: 2px solid gold; padding: 10px 20px; margin: 5px; cursor: pointer; border-radius: 30px; font-weight: bold; }
+    section { display: none; padding: 20px; }
+    section.active { display: block; }
+    .products { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+    .product-card { background: #111; border: 1px solid gold; border-radius: 12px; padding: 15px; text-align: center; }
+    
+    /* Style for the quantity input */
+    .qty-input { 
+        width: 60px; 
+        padding: 5px; 
+        margin-bottom: 10px; 
+        background: #222; 
+        color: gold; 
+        border: 1px solid gold; 
+        border-radius: 5px; 
+        text-align: center;
+    }
+
+    .product-card button { background: gold; color: black; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+    .cart-item { background: #111; border: 1px solid gold; padding: 12px; margin-bottom: 10px; border-radius: 8px; }
+    .checkout-btn { background: gold; color: black; padding: 15px 30px; border: none; border-radius: 30px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 20px; font-size: 1.1em; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>✨ Melliya Bulk Empire ✨</h1>
+    <p>The Luxury Wholesale Experience</p>
+</header>
+
+<nav>
+    <button onclick="showProducts()">Products</button>
+    <button onclick="showCart()">Cart (<span id="cart-count">0</span>)</button>
+</nav>
+
+<section id="products-section" class="active">
+    <h2>Premium Bulk Products</h2>
+    <div class="products" id="product-list"></div>
+</section>
+
+<section id="cart-section">
+    <h2>Your Royal Cart</h2>
+    <div id="cart-items"></div>
+    <h3>Total: <span id="total-price">0</span> Tshs</h3>
+    <button onclick="submitToCashier()" class="checkout-btn">
+        Submit Order to Cashier
+    </button>
+</section>
+
+<script>
+let cart = [];
+
+function formatMoney(num) {
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function renderProducts() {
+    const productList = document.getElementById("product-list");
+    const products = JSON.parse(localStorage.getItem("bulk_empire_products")) || [];
+    productList.innerHTML = "";
+
+    if (products.length === 0) {
+        productList.innerHTML = "<p>Waiting for the admin to add luxury items...</p>";
+        return;
+    }
+
+    products.forEach(product => {
+        productList.innerHTML += `
+        <div class="product-card">
+            <h4>${product.name}</h4>
+            <p>${formatMoney(product.price)} Tshs</p>
+            <label>Qty:</label>
+            <input type="number" id="qty-${product.id}" class="qty-input" value="1" min="1">
+            <br>
+            <button onclick="addToCart(${product.id})">Add to Cart</button>
+        </div>`;
+    });
+}
+
+window.addEventListener('storage', renderProducts);
+
+function addToCart(id) {
+    const products = JSON.parse(localStorage.getItem("bulk_empire_products")) || [];
+    const product = products.find(p => p.id === id);
+    
+    // Capture the quantity from the input field
+    const qtyInput = document.getElementById(`qty-${id}`);
+    const quantityToAdd = parseInt(qtyInput.value) || 1;
+
+    const existing = cart.find(item => item.id === id);
+    if (existing) { 
+        existing.quantity += quantityToAdd; 
+    } else { 
+        cart.push({ ...product, quantity: quantityToAdd }); 
+    }
+    
+    updateCartCount();
+    showCart();
+    
+    // Reset input to 1 after adding
+    qtyInput.value = 1;
+}
+
+function showProducts() {
+    document.getElementById("products-section").classList.add("active");
+    document.getElementById("cart-section").classList.remove("active");
+}
+
+function showCart() {
+    document.getElementById("products-section").classList.remove("active");
+    document.getElementById("cart-section").classList.add("active");
+    renderCart();
+}
+
+function updateCartCount() {
+    const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+    document.getElementById("cart-count").textContent = totalItems;
+}
+
+function renderCart() {
+    const cartItems = document.getElementById("cart-items");
+    cartItems.innerHTML = "";
+    let total = 0;
+    cart.forEach(item => {
+        total += item.price * item.quantity;
+        cartItems.innerHTML += `<div class="cart-item"><strong>${item.name}</strong><br>${formatMoney(item.price)} Tshs x ${item.quantity}</div>`;
+    });
+    document.getElementById("total-price").textContent = formatMoney(total);
+}
+
+function submitToCashier() {
+    if (cart.length === 0) {
+        alert("Your cart is empty!");
+        return;
+    }
+
+    let pendingOrders = JSON.parse(localStorage.getItem("pending_orders")) || [];
+    
+    const newOrder = {
+        orderId: "#ORD-" + Math.floor(Math.random() * 10000),
+        time: new Date().toLocaleTimeString(),
+        items: cart,
+        total: cart.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+    };
+
+    pendingOrders.push(newOrder);
+    localStorage.setItem("pending_orders", JSON.stringify(pendingOrders));
+
+    alert("Order submitted! Please proceed to the cashier for your invoice.");
+    
+    cart = [];
+    updateCartCount();
+    showProducts();
+}
+
+renderProducts();
+</script>
+</body>
+</html>
